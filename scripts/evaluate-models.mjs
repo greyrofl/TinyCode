@@ -180,8 +180,8 @@ async function evaluate(label, profile, deadlineSeconds, promptMode) {
       "For failing tests: run the test command, read the reported files, make the smallest fix, then run the same tests again.",
       "edit_file replaces exactly oldText with newText. To replace a whole function, oldText must contain the whole old function, not only its header. Never send identical oldText and newText.",
       profile.promptStyle === "short-valid"
-        ? 'Call exactly one tool per step using valid JSON, for example <tool_call>{"name":"list_dir","arguments":{"path":"."}}</tool_call>. Then stop and wait for [Observation: ...]. Use relative paths and double-quoted keys and strings.'
-        : "Output exactly one <tool_call>{\"name\":\"tool_name\",\"arguments\":{...}}</tool_call> per step, then stop and wait for [Observation: ...]. Use valid JSON and relative paths.",
+        ? 'Call one or more independent tools per step using valid JSON, for example <tool_call>{"name":"list_dir","arguments":{"path":"."}}</tool_call>. Emit each call as a complete block; they run in order, each with its own [Observation: ...]. Use relative paths and double-quoted keys and strings.'
+        : "Output one or more complete <tool_call>{\"name\":\"tool_name\",\"arguments\":{...}}</tool_call> blocks per step; they run in order, each with its own [Observation: ...]. Use valid JSON and relative paths.",
       "Use previous observations. Do not repeat unchanged reads or failed commands. When verified, answer briefly in the user's language.",
       "# AVAILABLE TOOLS",
       toolCatalog,

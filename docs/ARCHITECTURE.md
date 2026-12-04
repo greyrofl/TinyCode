@@ -88,13 +88,13 @@ user input
          │    ├─ reasoning → ReasoningPart
          │    └─ content   → TextPart / hidden tool buffer
         │
-        ├─ parse <tool_call> JSON
+        ├─ parse <tool_call> blocks (one or more per turn)
         ├─ add ToolPart(pending)
         ├─ approval when safe=false (commands / restricted MCP)
-        ├─ execute tool
+        ├─ execute all parsed calls in order, each with an observation
         ├─ ToolPart(completed/error/denied)
         ├─ rebuild context with [Observation: ...]
-        └─ repeat until normal final text / say / maxIterations
+        └─ repeat until normal final text / say / abort / guard (no fixed step limit by default)
 ```
 
 Весь user turn хранится одним assistant `Message`, но его `parts` идут в точном

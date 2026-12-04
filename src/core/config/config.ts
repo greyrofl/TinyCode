@@ -108,7 +108,7 @@ export interface Config {
     enabled: boolean;
     /** Skip command approval and explicit MCP server approval restrictions. */
     autoApprove: boolean;
-    /** Maximum model turns in one user request. */
+    /** Model turns in one user request. 0 means no fixed step limit. */
     maxIterations: number;
     commandTimeoutMs: number;
     maxOutputChars: number;
@@ -230,7 +230,7 @@ export function defaultConfig(): Config {
     tools: {
       enabled: true,
       autoApprove: false,
-      maxIterations: 16,
+      maxIterations: 0,
       commandTimeoutMs: 120_000,
       maxOutputChars: 24_000,
       promptFile: null,
@@ -444,7 +444,10 @@ export function mergeConfig(raw: unknown): Config {
     const tools = raw.tools;
     config.tools.enabled = readBoolean(tools.enabled, config.tools.enabled);
     config.tools.autoApprove = readBoolean(tools.autoApprove, config.tools.autoApprove);
-    config.tools.maxIterations = readNumber(tools.maxIterations, config.tools.maxIterations, 1);
+    // Legacy configs wrote the old default 16; treat that as "no fixed limit"
+    // so existing installs stop hitting the 16-step auto-stop after an update.
+    const legacyIterations = tools.maxIterations === 16 ? 0 : tools.maxIterations;
+    config.tools.maxIterations = readNumber(legacyIterations, config.tools.maxIterations, 0);
     config.tools.commandTimeoutMs = readNumber(tools.commandTimeoutMs, config.tools.commandTimeoutMs, 1_000);
     config.tools.maxOutputChars = readNumber(tools.maxOutputChars, config.tools.maxOutputChars, 1_000);
     config.tools.maxStalledSteps = Math.round(readNumber(tools.maxStalledSteps, config.tools.maxStalledSteps, 1));

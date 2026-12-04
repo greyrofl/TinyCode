@@ -1667,7 +1667,13 @@ export class ChatService {
     this.bus.emit("message.started", { message: assistant });
 
     const toolsEnabled = this.toolsEnabled;
-    let maxSteps = toolsEnabled ? Math.max(1, this.config.tools.maxIterations) : 1;
+    // No fixed step cap by default. Repeated failures, impossible edits and
+    // duplicate calls still stop the loop; a positive config value keeps the
+    // old bounded behaviour for users who explicitly want it.
+    const stepLimit = Math.max(0, Math.floor(this.config.tools.maxIterations));
+    const stepsFor = (requests: number): number =>
+      toolsEnabled ? (stepLimit > 0 ? stepLimit * requests : Number.POSITIVE_INFINITY) : requests;
+    let maxSteps = stepsFor(1);
     let iteration = 0;
     let stopped = false;
     let projectVersion = 0;
@@ -1708,7 +1714,7 @@ export class ChatService {
       required = taskRequirements(requestedText);
       needsTest = required.tests && /(?:\btests?\b|тест)/i.test(requestedText);
       needsBuild = required.tests && /(?:\bbuild\b|сборк|собери)/i.test(requestedText);
-      maxSteps += toolsEnabled ? Math.max(1, this.config.tools.maxIterations) * queued.length : queued.length;
+      maxSteps += stepsFor(queued.length);
       stalls = 0;
       completionRepairs = 0;
       outputOverride = undefined;
@@ -1732,7 +1738,7 @@ export class ChatService {
         return false;
       }
       assistant.outcome = "incomplete";
-      maxSteps += toolsEnabled ? Math.max(1, this.config.tools.maxIterations) : 1;
+      maxSteps += stepsFor(1);
       stalls = 0;
       completionRepairs = 0;
       outputOverride = undefined;
@@ -1778,7 +1784,7 @@ export class ChatService {
         if (controller.signal.aborted) throw new Error("Aborted.");
         await applyQueuedSteering();
         if (iteration >= maxSteps) {
-          assistant.error = `Stopped after ${maxSteps} agent steps without a final answer.`;
+          assistant.error = `Stopped after ${maxSteps} agent steps without a final answer (raise tools.maxIterations to allow more).`;
           break;
         }
         iteration++;
@@ -1849,14 +1855,10 @@ export class ChatService {
           continue;
         }
 
-        if (parsed.calls.length > 4) {
-          this.bus.emit("notice", {
-            text: "The model requested more than 4 tools in one step; only the first 4 were executed.",
-            level: "warn",
-          });
-        }
-
-        for (const call of parsed.calls.slice(0, 4)) {
+        // Every complete call in this turn is executed in order. Later calls
+        // see files read or changed by earlier ones, and each gets its own
+        // observation in context.
+        for (const call of parsed.calls) {
           if (controller.signal.aborted) break;
           if (!this.tools?.isAllowedFor(this.currentToolProfile, stage, call.name)) {
             this.addToolFailure(assistant, `Tool ${call.name} is unavailable in profile ${this.currentToolProfile === "auto" ? `auto:${stage}` : this.currentToolProfile}. Use one of the tools listed in the current system prompt${this.currentToolProfile === "auto" && stage === "plan" ? "; read a relevant file to unlock edit tools" : ""}.`);

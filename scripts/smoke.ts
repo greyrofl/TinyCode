@@ -451,6 +451,20 @@ if (
   failures++;
   console.error("FAIL tool parser", parsed);
 }
+const multiple = parseToolCalls(
+  'Check both.\n<tool_call>{"name":"read_file","arguments":{"path":"a.ts"}}</tool_call>\n' +
+  '<tool_call>{"name":"list_dir","arguments":{"path":"."}}</tool_call>\nDone.',
+);
+if (
+  multiple.calls.length !== 2 ||
+  multiple.calls[0]!.name !== "read_file" ||
+  multiple.calls[1]!.name !== "list_dir" ||
+  !/^Check both\.\s*Done\.$/.test(multiple.text) ||
+  multiple.errors.length !== 0
+) {
+  failures++;
+  console.error("FAIL multiple tool parser", multiple);
+}
 const malformed = parseToolCalls('<tool_call>{"name":"read_file",</tool_call>');
 if (malformed.errors.length === 0) {
   failures++;

@@ -654,6 +654,8 @@ try {
   assert.equal(saved.meta.numCtx, 8192);
   assert.equal(success.chat.contextUsage.estimated, true);
   assert.equal(mergeConfig({ generation: { numCtx: 12288 }, models: { x: { thinking: "on" } } }).models.x!.numCtx, 12288);
+  assert.equal(mergeConfig({ tools: { maxIterations: 16 } }).tools.maxIterations, 0, "legacy 16-step config is unlimited now");
+  assert.equal(mergeConfig({ tools: { maxIterations: 5 } }).tools.maxIterations, 5, "explicit custom limits still work");
 
   let setParallelCalls = 0;
   const runtime = {
@@ -961,6 +963,40 @@ lines.on("line", (line) => {
   assert.deepEqual(mcpApprovals, ["mcp_restricted_echo"]);
   mcpRegistry.dispose();
   console.log("ok MCP stdio discovery / automatic default / explicit approval restriction");
+
+  // Several independent tools can be emitted in one assistant turn.
+  const batch = await fixture("multi-tool-turn", [
+    `${call("search_text", { query: "answer" })}\n${call("list_dir", { path: "." })}`,
+    "Read two things in one turn.",
+  ]);
+  await batch.chat.send("Inspect the project.");
+  const batchAssistant = batch.chat.current!.messages.at(-1)!;
+  const batchTools = batchAssistant.parts
+    .filter((part) => part.type === "tool" && !part.synthetic)
+    .map((part) => (part as { tool: string }).tool);
+  assert.deepEqual(batchTools, ["search_text", "list_dir"]);
+  assert.equal(batch.provider.requests.length, 2, "both calls executed in a single assistant turn");
+  assert.equal(batchAssistant.error, undefined);
+  const batchText = batchAssistant.parts
+    .filter((part) => part.type === "text")
+    .map((part) => (part as { text: string }).text)
+    .join("");
+  assert.match(batchText, /Read two things/);
+  console.log("ok multiple independent tools in one turn");
+
+  // No fixed 16-step auto-stop: useful work continues until a final answer.
+  const longTurns = Array.from({ length: 20 }, (_, index) => call("search_text", { query: `needle-${index}` }));
+  longTurns.push("Checked all twenty needles.");
+  const long = await fixture("unlimited-steps", longTurns);
+  await long.chat.setContextSize(16384);
+  await long.chat.send("Search for the needles.");
+  const longAssistant = long.chat.current!.messages.at(-1)!;
+  assert.equal(longAssistant.error, undefined);
+  assert.equal(longAssistant.outcome, "completed");
+  assert.equal(long.provider.requests.length, 21);
+  assert.equal(longAssistant.parts.filter((part) => part.type === "tool").length, 20);
+  console.log("ok agent loop has no fixed step limit");
+
   console.log("all feature checks passed");
 } finally {
   if (previousHome === undefined) delete process.env.TINYCODE_HOME;

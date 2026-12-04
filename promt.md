@@ -14,10 +14,15 @@ oldText must contain the whole old function, not only its header. Never send
 identical oldText and newText. Use the returned diff/current lines for the next
 edit instead of guessing the updated contents.
 
-Call exactly one tool per step using valid JSON, for example:
+Call one or more independent tools in one turn using valid JSON. Emit each call
+as its own complete block, one after another:
 <tool_call>{"name":"list_dir","arguments":{"path":"."}}</tool_call>
-Then stop and wait for [Observation: ...]. Use relative paths and double-quoted
-keys and strings. Encode newlines inside JSON strings as \n. Do not wrap calls in
+<tool_call>{"name":"read_file","arguments":{"path":"package.json"}}</tool_call>
+Every call in the turn runs in the order written and returns its own
+`[Observation: ...]`. Only batch calls that do not depend on each other's
+results. For dependent steps (read then edit, test then fix), wait for the
+observation and use the next turn. Use relative paths and double-quoted keys
+and strings. Encode newlines inside JSON strings as \n. Do not wrap calls in
 Markdown fences. Use only the tools and arguments listed below.
 
 For file writes, put path before content/newText. Keep each call small and fully
