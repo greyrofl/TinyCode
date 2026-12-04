@@ -812,7 +812,7 @@ try {
       id: `auto-${index}`,
       role: index % 2 === 0 ? "user" : "assistant",
       createdAt: index + 1,
-      parts: [{ type: "text", text: `${"context ".repeat(100)}${index}` }],
+      parts: [{ type: "text", text: `${"context ".repeat(250)}${index}` }],
     });
   }
   await chat.send("trigger automatic compaction");
@@ -830,6 +830,50 @@ try {
   console.error("FAIL automatic compaction:", error);
 } finally {
   await rm(autoCompactTemp, { recursive: true, force: true });
+}
+
+// A large output ceiling must not make a fitting 12k session look full.
+const roomyTemp = await mkdtemp(path.join(os.tmpdir(), "tinycode-roomy-"));
+try {
+  const config = defaultConfig();
+  config.generation.numCtx = 12288;
+  config.generation.numPredict = 16384;
+  config.compaction.threshold = 0.72;
+  config.compaction.minMessages = 10;
+  config.compaction.keepRecentMessages = 2;
+  const provider = new CompactProvider();
+  const chat = new ChatService({
+    config,
+    provider,
+    store: new SessionStore(path.join(roomyTemp, ".sessions")),
+    bus: new Bus(),
+    cwd: roomyTemp,
+    compactionPrompt: "COMPACTION TEST PROMPT",
+  });
+  await chat.initialize({ model: "compact", cwd: roomyTemp });
+  for (let index = 0; index < 8; index++) {
+    chat.current!.messages.push({
+      id: `roomy-${index}`,
+      role: index % 2 === 0 ? "user" : "assistant",
+      createdAt: index + 1,
+      parts: [{ type: "text", text: `${"word ".repeat(600)}${index}` }],
+    });
+  }
+  await chat.send("no compaction expected");
+  if (chat.current!.meta.compaction || provider.requests.length !== 1) {
+    failures++;
+    console.error("FAIL premature compaction", {
+      compaction: chat.current!.meta.compaction,
+      requests: provider.requests.length,
+    });
+  } else {
+    console.log("ok no premature compaction at 12k with a large num_predict");
+  }
+} catch (error) {
+  failures++;
+  console.error("FAIL premature compaction:", error);
+} finally {
+  await rm(roomyTemp, { recursive: true, force: true });
 }
 
 // File tools and command tool, using a temp directory.

@@ -313,8 +313,9 @@ estimatedTokens(system + memory + full history) + adaptiveReplyReserve <= numCtx
 
 Оценка использует UTF-8 bytes / 4 и overhead сообщений; точные счётчики берутся
 из provider usage после ответа. Системный промт текущего профиля, existing memory и
-адаптивный reserve входят в единый бюджет. `num_predict` — максимум, а не
-обязательная бронь: перед request он уменьшается до доступного остатка. Ollama provider
+адаптивный reserve входят в бюджет проверки переполнения. `num_predict` — максимум, а не
+обязательная бронь: перед request он уменьшается до доступного остатка, поэтому
+тот же reserve не добавляется в давление компакции. Ollama provider
 передаёт `truncate:false` и `shift:false`, поэтому Ollama не должен скрыто
 выбрасывать начало истории. `extraOptions.num_ctx/num_predict` не перекрывают
 session values.
@@ -397,7 +398,9 @@ Compaction не удаляет `messages.jsonl`. В `SessionMeta.compaction` х�
 Алгоритм:
 
 1. `contextUsageRatio` учитывает agent prompt, project instructions, existing
-   memory, active messages и reserve под ответ.
+   memory и активные сообщения. `num_predict` в давление не входит: generation
+   сам ограничивает ответ остатком окна, и большой output ceiling не должен
+   заставлять сживать сессию, которая реально помещается в 12k/32k.
 2. `prepareContext` проверяет давление перед каждым model turn, включая шаги
    одного tool-loop. `planCompaction` сначала выбирает завершённые старые turns.
    Если их недостаточно, можно сжать завершённый префикс assistant parts.

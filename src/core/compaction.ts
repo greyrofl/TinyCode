@@ -85,10 +85,16 @@ export function estimatedActiveChars(session: Session): number {
   return expandContext(activeMessages(session)).reduce((sum, message) => sum + message.content.length, 0);
 }
 
+/**
+ * Share of the context window already used by durable input. The output
+ * ceiling is not reserved here: generation clamps it to the remaining window,
+ * so counting a large `num_predict` makes a fitting session look full and
+ * triggers compaction far too early (e.g. at 12k/32k).
+ */
 export function contextUsageRatio(session: Session, config: Config, systemPrompt?: string): number {
   const prompt = systemPrompt ?? compactedMemory(session);
   const used = estimateContextTokens(expandContext(activeMessages(session), prompt));
-  return (used + config.generation.numPredict) / Math.max(1, config.generation.numCtx);
+  return used / Math.max(1, config.generation.numCtx);
 }
 
 function turnGroups(messages: Message[]): Message[][] {

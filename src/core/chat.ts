@@ -1145,7 +1145,9 @@ export class ChatService {
       const expanded = expandContext(activeMessages(session), prompt);
       const input = estimateContextTokens(expanded);
       const overBudget = input > this.contextBudget().maxTokens!;
-      const pressure = (input + this.responseReserveTokens()) / Math.max(1, this.contextLimit);
+      // Output is clamped to the remaining window at generation time, so the
+      // pressure heuristic must not count a possibly huge num_predict.
+      const pressure = input / Math.max(1, this.contextLimit);
       if (this.config.compaction.enabled && this.config.compaction.auto && attempts < 8 &&
         (overBudget || (!compactedForPressure && pressure >= this.config.compaction.threshold))) {
         try {
