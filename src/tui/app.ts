@@ -1200,12 +1200,12 @@ export class TinyCodeTui {
     this.continueModelSetup = setup;
     const support = await this.options.chat.inferenceSupport();
     const current = this.options.chat.currentInferenceProfile;
-    const source = support.mode === "embedded" ? "embedded GGUF head" : "Gemma MTP sidecar";
+    const source = support.mode === "embedded" ? "embedded GGUF head" : "Gemma / Qwen4 MTP sidecar";
     const details: Record<InferenceProfileId, string> = {
       standard: "single target model · maximum compatibility",
       ngram: "prompt lookup speculation · no draft weights",
       "mtp-2": `${source} · ${support.mode === "embedded" ? "recommended starting depth" : "conservative draft depth"}`,
-      "mtp-3": `${source} · ${support.mode === "embedded" ? "experimental depth" : "tested Gemma speed profile"}`,
+      "mtp-3": `${source} · ${support.mode === "embedded" ? "experimental depth" : "tested draft depth"}`,
       "mtp-6": `${source} · deeper experimental depth`,
       "mtp-8": `${source} · maximum experimental depth`,
     };
@@ -1233,7 +1233,7 @@ export class TinyCodeTui {
 
   private async openDraftModelPicker(profile: InferenceProfileId): Promise<void> {
     const support = await this.options.chat.inferenceSupport();
-    if (!support.mtp) throw new Error(support.note ?? "This target model is not compatible with TinyCode's Gemma MTP presets.");
+    if (!support.mtp) throw new Error(support.note ?? "This target model is not compatible with TinyCode's Gemma/Qwen4 MTP presets.");
     if (support.mode === "embedded") { await this.applyInferenceProfile(profile); return; }
     this.pendingInferenceProfile = profile;
     const candidates = await this.options.chat.listInferenceDraftModels();
@@ -1241,7 +1241,7 @@ export class TinyCodeTui {
       this.pendingInferenceProfile = null;
       this.continueModelSetup = false;
       this.editor.setText(`/inference ${profile} `);
-      this.transcript.notice(`No MTP sidecar was found in configured model directories. Complete the command with a local GGUF path, for example: /inference ${profile} D:\\models\\mtp-gemma.gguf`, "info");
+      this.transcript.notice(`No MTP sidecar was found in configured model directories. Complete the command with a local GGUF path, for example: /inference ${profile} D:\\models\\mtp-head.gguf`, "info");
       this.scheduleRender();
       return;
     }
@@ -1252,7 +1252,7 @@ export class TinyCodeTui {
         ...candidates.map((model) => ({ value: model.id, label: model.name, detail: model.sizeBytes ? formatBytes(model.sizeBytes) : "local GGUF", tone: "info" as const })),
         { value: "__custom__", label: "Enter another path…", detail: "local GGUF path", tone: "warning" },
       ],
-      message: "Select the MTP sidecar matching the target Gemma model. TinyCode does not verify unrelated weights by filename alone.",
+      message: "Select the MTP sidecar matching the target Gemma/Qwen4 model. TinyCode does not verify unrelated weights by filename alone.",
       messageStyle: "muted",
     });
     this.pickerKind = "draft-model";

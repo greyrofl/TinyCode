@@ -348,7 +348,7 @@ try {
   assert.equal(inferenceProfiles.chat.currentInferenceProfile, "mtp-3");
   assert.equal(inferenceProfiles.chat.currentInferenceDraftModel, "models/mtp-gemma.gguf");
   await inferenceProfiles.chat.setModel("qwen3:8b");
-  await assert.rejects(inferenceProfiles.chat.setInferenceProfile("mtp-3", "models/mtp-qwen.gguf"), /embedded head.*Gemma sidecar/i);
+  await assert.rejects(inferenceProfiles.chat.setInferenceProfile("mtp-3", "models/mtp-qwen.gguf"), /embedded head.*Gemma\/Qwen4 sidecar/i);
   await inferenceProfiles.chat.setModel("Gemma Fresh 26B");
   const inferenceTui = new TinyCodeTui({
     chat: inferenceProfiles.chat, config: inferenceProfiles.config, persistedConfig: structuredClone(inferenceProfiles.config),

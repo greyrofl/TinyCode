@@ -100,7 +100,7 @@ export function ggufModelDetails(id: string, metadata: Record<string, unknown>, 
   details.sizeBytes = sizeBytes;
   const nextn = metadata[`${details.family}.nextn_predict_layers`];
   if (typeof nextn === "number" && Number.isInteger(nextn) && nextn > 0) details.mtp = { mode: "embedded", layers: nextn };
-  else if (details.family === "gemma4-assistant") details.mtp = { mode: "sidecar" };
+  else if (details.family === "gemma4-assistant" || /^(?:mtp|draft)[-_.]/i.test(path.basename(id))) details.mtp = { mode: "sidecar" };
   details.role = details.mtp?.mode === "sidecar" ? "draft" : "target";
   details.quantization = /(?:UD-)?(?:I?Q\d(?:_[A-Z0-9]+)*|BF16|F16|F32)/i.exec(path.basename(id))?.[0]?.toUpperCase();
   const toggle = /enable_thinking|enable_reasoning/.test(template);

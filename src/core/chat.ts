@@ -517,14 +517,17 @@ export class ChatService {
     const details = await this.getModelDetails();
     const target = `${details.family ?? ""} ${details.name} ${details.id}`;
     const embedded = details.mtp?.mode === "embedded";
-    const mtp = embedded || /gemma/i.test(target);
+    // Native Qwen4 MTP heads ship as a separate draft GGUF; llama.cpp attaches
+    // them with --spec-draft-model just like the Gemma sidecar.
+    const sidecarTarget = /gemma|qwen4/i.test(target);
+    const mtp = embedded || sidecarTarget;
     return {
       direct: true,
       mtp,
       ...(mtp ? { mode: embedded ? "embedded" as const : "sidecar" as const } : {}),
       draftModel: this.currentInferenceDraftModel,
       ...(embedded ? { note: "MTP is embedded in this GGUF; no sidecar is needed. Start with depth 2, parallel=1 and no vision projector." }
-        : !mtp ? { note: "MTP needs an embedded head in GGUF metadata or a compatible Gemma sidecar; N-gram remains available." } : {}),
+        : !mtp ? { note: "MTP needs an embedded head in GGUF metadata or a compatible Gemma/Qwen4 sidecar; N-gram remains available." } : {}),
     };
   }
 
@@ -622,7 +625,7 @@ export class ChatService {
     const selectedModel = this.currentModel;
     if (isMtpProfile(profile)) {
       const support = await this.inferenceSupport();
-      if (!support.mtp) throw new Error(support.note ?? "This target model is not compatible with TinyCode's Gemma MTP presets.");
+      if (!support.mtp) throw new Error(support.note ?? "This target model is not compatible with TinyCode's Gemma/Qwen4 MTP presets.");
       if (support.mode === "embedded" && draftModel?.trim()) throw new Error("This target already contains MTP weights. Do not select a separate draft sidecar.");
       if (support.mode !== "embedded" && !(draftModel?.trim() || this.currentInferenceDraftModel)) throw new Error("MTP needs a local draft sidecar GGUF. Pass it after the profile or configure llama.speculativeDraftModel; TinyCode never downloads weights.");
     }

@@ -313,7 +313,9 @@ try {
   await writeFile(path.join(modelDir, "split-7B-00001-of-00010.gguf"), modelBytes);
   await writeFile(path.join(modelDir, "split-7B-00010-of-00010.gguf"), modelBytes);
   await writeFile(path.join(modelDir, "mmproj-fake.gguf"), modelBytes);
+  const qwenSidecarBytes = tinyGguf([["general.architecture", "qwen4exp"], ["general.name", "Qwen4 MTP head"]]);
   await writeFile(path.join(modelDir, "mtp-simulated-7B-Q8_0.gguf"), sidecarBytes);
+  await writeFile(path.join(modelDir, "mtp-qwen4-simulated-Q8_0.gguf"), qwenSidecarBytes);
   await writeFile(path.join(modelDir, "Qwen3.6-35B-A3B-MTP-UD-IQ4_XS.gguf"), embeddedBytes);
   const digest = "1".repeat(64), manifests = path.join(process.env.OLLAMA_MODELS!, "manifests/registry.ollama.ai/library/simulated-model");
   await mkdir(manifests, { recursive: true }); await mkdir(path.join(process.env.OLLAMA_MODELS!, "blobs"), { recursive: true });
@@ -323,6 +325,7 @@ try {
   const local = await catalog.list();
   assert(local.some((m) => m.id === "alias")); assert(local.some((m) => m.id === "ollama-cache/simulated-model:7b"));
   assert.equal(local.find((m) => /mtp-simulated/.test(m.id))?.role, "draft");
+  assert.equal(local.find((m) => /mtp-qwen4/.test(m.id))?.role, "draft", "a native Qwen4 MTP head is a sidecar, not a target");
   const embeddedEntry = local.find((m) => /Qwen3.6.*MTP/.test(m.id))!;
   assert.equal(embeddedEntry.role, "target", "an MTP repository name must not hide a full target GGUF");
   assert.deepEqual(embeddedEntry.mtp, { mode: "embedded", layers: 1 });
@@ -445,7 +448,7 @@ try {
   const savedQwen = mergeConfig(JSON.parse(await readFile(path.join(root, "home/config.json"), "utf8")));
   assert.deepEqual(savedQwen.models[rawChat.modelPreferenceKey]!.inference, { profile: "mtp-2" });
   await rawChat.createSession({ model: "simulated-7B" });
-  await assert.rejects(rawChat.setInferenceProfile("mtp-2"), /embedded head.*Gemma sidecar/);
+  await assert.rejects(rawChat.setInferenceProfile("mtp-2"), /embedded head.*Gemma\/Qwen4 sidecar/);
   await rawChat.resume(qwenSession);
   assert.equal(rawChat.currentInferenceProfile, "mtp-2", "embedded MTP profile survives session resume");
   assert.equal(rawChat.currentInferenceDraftModel, null);
@@ -455,6 +458,22 @@ try {
   await assert.rejects(provider.loadModel({ model: embeddedFile, numCtx: 32768, inference: { ...mtp("mtp-3", 3), mtpMode: "embedded", draftModel: undefined } }), /parallel=1/);
   runtime.config.parallel = 1;
   assert.equal(simulator.spawns.length, spawnsBeforeInvalidMode, "invalid embedded MTP setup must not allocate a replacement");
+
+  const qwen4Target = path.join(root, "Qwen4-35B-A3B-simulated-Q4_K_M.gguf");
+  await writeFile(qwen4Target, tinyGguf([
+    ["general.architecture", "qwen4exp"], ["general.name", "Qwen4 35B A3B"],
+    ["qwen4exp.context_length", 262144], ["tokenizer.chat_template", "{% if enable_thinking %}<think>{% endif %}"],
+  ]));
+  const qwenSidecarChat = new ChatService({
+    config: { ...defaultConfig(), provider: "llama.cpp", model: qwen4Target },
+    provider, bus: new Bus(), store: new SessionStore(path.join(root, "qwen4-sidecar-sessions")), cwd: root,
+  });
+  await qwenSidecarChat.initialize();
+  assert.equal((await qwenSidecarChat.inferenceSupport()).mode, "sidecar", "native Qwen4 MTP uses a local draft sidecar");
+  await qwenSidecarChat.setInferenceProfile("mtp-3", draftFile);
+  assert.equal(qwenSidecarChat.currentInferenceProfile, "mtp-3");
+  assert.equal(qwenSidecarChat.currentInferenceDraftModel, draftFile);
+
   await runtime.dispose();
   assert.equal(simulator.child!.killed, true);
   console.log("ok direct GGUF argv / one-slot load / streamed Unicode + reasoning / actual token refusal / unload-VRAM-reload");
