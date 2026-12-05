@@ -313,7 +313,7 @@ try {
   await writeFile(path.join(modelDir, "split-7B-00001-of-00010.gguf"), modelBytes);
   await writeFile(path.join(modelDir, "split-7B-00010-of-00010.gguf"), modelBytes);
   await writeFile(path.join(modelDir, "mmproj-fake.gguf"), modelBytes);
-  const qwenSidecarBytes = tinyGguf([["general.architecture", "qwen4exp"], ["general.name", "Qwen4 MTP head"]]);
+  const qwenSidecarBytes = tinyGguf([["general.architecture", "qwen4exp"], ["general.name", "Qwen4 MTP head"], ["qwen4exp.nextn_predict_layers", 1]]);
   await writeFile(path.join(modelDir, "mtp-simulated-7B-Q8_0.gguf"), sidecarBytes);
   await writeFile(path.join(modelDir, "mtp-qwen4-simulated-Q8_0.gguf"), qwenSidecarBytes);
   await writeFile(path.join(modelDir, "Qwen3.6-35B-A3B-MTP-UD-IQ4_XS.gguf"), embeddedBytes);
